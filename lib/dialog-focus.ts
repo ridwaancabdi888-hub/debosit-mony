@@ -48,3 +48,13 @@ export function containDialogFocus(
 
   return false;
 }
+
+/** Return focus only when the original trigger is still part of the page. */
+export function restoreFocus(element: HTMLElement | null): boolean {
+  if (!element?.isConnected || typeof element.focus !== "function") {
+    return false;
+  }
+
+  element.focus();
+  return true;
+}

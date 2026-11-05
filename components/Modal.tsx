@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { useT } from "@/i18n/LanguageProvider";
-import { containDialogFocus } from "@/lib/dialog-focus";
+import { containDialogFocus, restoreFocus } from "@/lib/dialog-focus";
 
 /**
  * Small accessible dialog: Escape closes, the backdrop closes, focus moves
@@ -57,7 +57,7 @@ export function Modal({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
-      restoreFocusTo.current?.focus?.();
+      restoreFocus(restoreFocusTo.current);
     };
   }, [open, onClose]);
 

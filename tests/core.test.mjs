@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
@@ -22,7 +23,7 @@ import {
   isDueSoon,
 } from "../lib/status.ts";
 import { validateDeposit } from "../lib/validation.ts";
-import { containDialogFocus } from "../lib/dialog-focus.ts";
+import { containDialogFocus, restoreFocus } from "../lib/dialog-focus.ts";
 
 const makeDeposit = (overrides = {}) => ({
   id: "00000000-0000-4000-8000-000000000001",
@@ -290,4 +291,39 @@ test("non-Tab keys do not change dialog focus", () => {
     false,
   );
   assert.deepEqual(fixture.result(), { focused: null, prevented: false });
+});
+
+test("focus is restored only to a trigger that remains connected", () => {
+  let focusCount = 0;
+  const connected = {
+    isConnected: true,
+    focus: () => {
+      focusCount += 1;
+    },
+  };
+  const removed = {
+    isConnected: false,
+    focus: () => {
+      throw new Error("a removed trigger must not receive focus");
+    },
+  };
+
+  assert.equal(restoreFocus(connected), true);
+  assert.equal(focusCount, 1);
+  assert.equal(restoreFocus(removed), false);
+  assert.equal(restoreFocus(null), false);
+});
+
+test("mobile navigation exposes and contains its modal drawer", async () => {
+  const source = await readFile(
+    new URL("../components/AppShell.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(source, /aria-controls=\{drawerId\}/);
+  assert.match(source, /role="dialog"/);
+  assert.match(source, /aria-modal="true"/);
+  assert.match(source, /containDialogFocus\(/);
+  assert.match(source, /restoreFocus\(trigger\)/);
+  assert.equal((source.match(/inert=\{drawerOpen\}/g) ?? []).length, 2);
 });

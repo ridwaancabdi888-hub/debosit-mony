@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { signOut } from "@/app/auth-actions";
 import { useT } from "@/i18n/LanguageProvider";
+import { containDialogFocus, restoreFocus } from "@/lib/dialog-focus";
 import type { TranslationKey } from "@/i18n/translations";
 import type { AuthUser } from "@/lib/auth";
 
@@ -40,14 +41,42 @@ export function AppShell({
   const t = useT();
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerId = useId();
+  const drawerButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!drawerOpen) return;
+
+    const trigger = drawerButtonRef.current;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDrawerOpen(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDrawerOpen(false);
+        return;
+      }
+
+      if (drawerPanelRef.current) {
+        containDialogFocus(
+          event,
+          drawerPanelRef.current,
+          document.activeElement,
+        );
+      }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    drawerPanelRef.current
+      ?.querySelector<HTMLElement>("button, a[href]")
+      ?.focus();
+
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      restoreFocus(trigger);
+    };
   }, [drawerOpen]);
 
   // Signed out (the login screen): no navigation to offer, but the language and
@@ -115,7 +144,10 @@ export function AppShell({
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       {/* ---------------------------------------------- desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4 lg:flex">
+      <aside
+        inert={drawerOpen}
+        className="hidden w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4 lg:flex"
+      >
         <div className="flex items-center gap-2.5 px-1 pt-1">
           {logo}
           {brand}
@@ -123,14 +155,16 @@ export function AppShell({
         {navLinks}
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div inert={drawerOpen} className="flex min-w-0 flex-1 flex-col">
         {/* ------------------------------------------------------ header */}
         <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-line bg-surface/90 px-3 backdrop-blur sm:px-6">
           <button
+            ref={drawerButtonRef}
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label={t("nav.openMenu")}
             aria-expanded={drawerOpen}
+            aria-controls={drawerId}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface-2 text-muted transition-colors hover:text-ink lg:hidden"
           >
             <span aria-hidden="true">☰</span>
@@ -157,11 +191,20 @@ export function AppShell({
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
+            tabIndex={-1}
             aria-label={t("nav.closeMenu")}
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-black/50"
           />
-          <div className="animate-rise absolute inset-y-0 start-0 flex w-64 max-w-[80%] flex-col gap-6 border-e border-line bg-surface p-4">
+          <div
+            ref={drawerPanelRef}
+            id={drawerId}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("nav.menu")}
+            tabIndex={-1}
+            className="animate-rise absolute inset-y-0 start-0 flex w-64 max-w-[80%] flex-col gap-6 border-e border-line bg-surface p-4"
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
                 {logo}
