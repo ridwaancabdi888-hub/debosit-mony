@@ -75,18 +75,21 @@ export function DashboardView({ deposits }: { deposits: Deposit[] }) {
           labelKey="dashboard.activeDeposits"
           value={String(stats.active)}
           hintKey="dashboard.activeHint"
+          href="/customers?status=unpaid"
         />
         <StatCard
           labelKey="dashboard.dueSoon"
           value={String(stats.dueSoon)}
           hint={t("dashboard.dueSoonHint", { count: DUE_SOON_WINDOW_DAYS })}
           tone={stats.dueSoon > 0 ? "due" : undefined}
+          href="/customers?status=due_soon"
         />
         <StatCard
           labelKey="dashboard.overdue"
           value={String(stats.overdue)}
           hintKey="dashboard.overdueHint"
           tone={stats.overdue > 0 ? "overdue" : undefined}
+          href="/customers?status=overdue"
         />
       </div>
 
@@ -190,16 +193,23 @@ function StatCard({
   hintKey,
   hint,
   tone,
+  href,
 }: {
   labelKey: TranslationKey;
   value: string;
   hintKey?: TranslationKey;
   hint?: string;
   tone?: keyof typeof TONE_VALUE;
+  /** Opens the Customers list pre-filtered to the customers this card counts. */
+  href?: string;
 }) {
   const { t } = useLanguage();
-  return (
-    <Card className="flex flex-col gap-1 p-4">
+  const card = (
+    <Card
+      className={`flex h-full flex-col gap-1 p-4 ${
+        href ? "transition-colors group-hover:bg-surface-2" : ""
+      }`}
+    >
       <p className="text-xs leading-snug font-medium text-muted">
         {t(labelKey)}
       </p>
@@ -216,6 +226,13 @@ function StatCard({
         </p>
       )}
     </Card>
+  );
+
+  if (!href) return card;
+  return (
+    <Link href={href} className="group block rounded-xl">
+      {card}
+    </Link>
   );
 }
 

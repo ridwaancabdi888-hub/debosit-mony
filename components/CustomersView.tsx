@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { useCountdownText } from "@/components/Countdown";
@@ -18,33 +19,35 @@ import {
 } from "@/components/icons";
 import { Button, Card, EmptyState, PageHeading, StatusBadge } from "@/components/ui";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import type { TranslationKey } from "@/i18n/translations";
+import {
+  STATUS_FILTERS,
+  type StatusFilter,
+  countByStatusFilter,
+  filterDeposits,
+  parseStatusFilter,
+} from "@/lib/customer-filters";
 import { formatDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import { deriveStatus } from "@/lib/status";
 import type { Deposit } from "@/lib/types";
 
-/** Matches on name or phone number. */
-function matches(deposit: Deposit, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return true;
-  if (deposit.fullName.toLowerCase().includes(needle)) return true;
-  if (deposit.phone.toLowerCase().includes(needle)) return true;
-
-  // Digits-only fallback so "252611" still finds "+252 61 1234567".
-  // Only for queries that contain no letters: otherwise the stray digits in a
-  // name like "E2E" would reduce to "2" and match nearly every phone number.
-  if (/\p{L}/u.test(needle)) return false;
-  const needleDigits = needle.replace(/\D/g, "");
-  return (
-    needleDigits.length >= 3 &&
-    deposit.phone.replace(/\D/g, "").includes(needleDigits)
-  );
-}
+const FILTER_LABELS: Record<StatusFilter, TranslationKey> = {
+  all: "customers.filter.all",
+  overdue: "customers.filter.overdue",
+  due_soon: "customers.filter.dueSoon",
+  unpaid: "customers.filter.unpaid",
+  paid: "customers.filter.paid",
+};
 
 export function CustomersView({ deposits }: { deposits: Deposit[] }) {
   const { t, language } = useLanguage();
   const today = useToday();
+  const searchParams = useSearchParams();
 
+  // The URL is the single source of truth for the status filter, so dashboard
+  // links (/customers?status=overdue), refreshes and the nav link all agree.
+  const status = parseStatusFilter(searchParams.get("status"));
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Deposit | null>(null);
@@ -52,9 +55,35 @@ export function CustomersView({ deposits }: { deposits: Deposit[] }) {
   const [deleteTarget, setDeleteTarget] = useState<Deposit | null>(null);
 
   const visible = useMemo(
-    () => deposits.filter((deposit) => matches(deposit, query)),
-    [deposits, query],
+    () => filterDeposits(deposits, { query, status, today }),
+    [deposits, query, status, today],
   );
+
+  const counts = useMemo(
+    () => countByStatusFilter(deposits, today),
+    [deposits, today],
+  );
+
+  const isFiltered = query.trim() !== "" || status !== "all";
+
+  // replaceState integrates with the Next.js router (useSearchParams updates)
+  // without refetching the page or adding back-button entries.
+  const setStatus = (next: StatusFilter) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "all") params.delete("status");
+    else params.set("status", next);
+    const search = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      search ? `?${search}` : window.location.pathname,
+    );
+  };
+
+  const clearFilters = () => {
+    setQuery("");
+    setStatus("all");
+  };
 
   const openAdd = () => {
     setEditing(null);
@@ -97,7 +126,7 @@ export function CustomersView({ deposits }: { deposits: Deposit[] }) {
           />
         </div>
         <p className="tnum shrink-0 text-xs text-muted">
-          {query.trim()
+          {isFiltered
             ? t("customers.showing", {
                 count: visible.length,
                 total: deposits.length,
@@ -105,6 +134,35 @@ export function CustomersView({ deposits }: { deposits: Deposit[] }) {
             : t("customers.total", { count: deposits.length })}
         </p>
       </div>
+
+      {/* ------------------------------------------------- status filter */}
+      {deposits.length > 0 && (
+        <div
+          role="group"
+          aria-label={t("customers.filterLabel")}
+          className="-mt-2 flex flex-wrap gap-2"
+        >
+          {STATUS_FILTERS.map((filter) => {
+            const selected = status === filter;
+            return (
+              <button
+                key={filter}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setStatus(filter)}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                  selected
+                    ? "border-accent bg-accent-soft text-accent"
+                    : "border-line-strong bg-surface text-muted hover:bg-surface-2"
+                }`}
+              >
+                {t(FILTER_LABELS[filter])}
+                <span className="tnum opacity-80">{counts[filter]}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* ---------------------------------------------------------- body */}
       {deposits.length === 0 ? (
@@ -119,11 +177,21 @@ export function CustomersView({ deposits }: { deposits: Deposit[] }) {
         <Card>
           <EmptyState
             title={t("customers.noResults")}
-            hint={t("customers.noResultsHint", { query: query.trim() })}
+            hint={
+              query.trim()
+                ? t("customers.noResultsHint", { query: query.trim() })
+                : t("customers.noFilterResultsHint")
+            }
             action={
-              <Button variant="secondary" onClick={() => setQuery("")}>
-                {t("customers.clearSearch")}
-              </Button>
+              status === "all" ? (
+                <Button variant="secondary" onClick={() => setQuery("")}>
+                  {t("customers.clearSearch")}
+                </Button>
+              ) : (
+                <Button variant="secondary" onClick={clearFilters}>
+                  {t("customers.showAll")}
+                </Button>
+              )
             }
           />
         </Card>

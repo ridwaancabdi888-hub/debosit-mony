@@ -71,6 +71,14 @@ const en = {
   "customers.noResults": "No customers found",
   "customers.noResultsHint": "No name or phone number matches “{query}”.",
   "customers.clearSearch": "Clear search",
+  "customers.filterLabel": "Filter by status",
+  "customers.filter.all": "All",
+  "customers.filter.overdue": "Overdue",
+  "customers.filter.dueSoon": "Due Soon",
+  "customers.filter.unpaid": "Not Paid Yet",
+  "customers.filter.paid": "Paid",
+  "customers.noFilterResultsHint": "No customers match the selected filter.",
+  "customers.showAll": "Show all customers",
 
   // ---- Table headings -----------------------------------------------------
   "field.name": "Customer Name",
@@ -330,6 +338,14 @@ const so: Record<TranslationKey, string> = {
   "customers.noResults": "Macmiil lama helin",
   "customers.noResultsHint": "Magac ama lambar telefoon oo u dhigma “{query}” lama helin.",
   "customers.clearSearch": "Nadiifi raadinta",
+  "customers.filterLabel": "Ku shaandhee xaaladda",
+  "customers.filter.all": "Dhammaan",
+  "customers.filter.overdue": "Waqtigii wuu Dhaafay",
+  "customers.filter.dueSoon": "Dhowaan La Bixinayo",
+  "customers.filter.unpaid": "Aan Weli La Bixin",
+  "customers.filter.paid": "La Bixiyay",
+  "customers.noFilterResultsHint": "Macmiil u dhigma shaandhada la doortay lama helin.",
+  "customers.showAll": "Tus dhammaan macaamiisha",
 
   // ---- Table headings -----------------------------------------------------
   "field.name": "Magaca Macmiilka",

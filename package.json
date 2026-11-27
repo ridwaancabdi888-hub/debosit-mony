@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/core.test.mjs"
+    "test": "node --experimental-strip-types --test tests/core.test.mjs tests/customer-filters.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.116.0",
