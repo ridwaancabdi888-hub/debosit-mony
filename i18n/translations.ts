@@ -139,6 +139,8 @@ const en = {
   "validation.durationTooLong": "Duration must be 3650 days or fewer.",
   "validation.dateRequired": "Deposit date is required.",
   "validation.dateInvalid": "Enter a valid deposit date.",
+  "validation.depositAfterPayment": "The deposit date can't be after the date it was paid out.",
+  "validation.paymentBeforeDeposit": "The payment date can't be before the deposit date.",
   "validation.fixErrors": "Please correct the highlighted fields.",
 
   // ---- Mark as paid -------------------------------------------------------
@@ -406,6 +408,8 @@ const so: Record<TranslationKey, string> = {
   "validation.durationTooLong": "Muddadu waa inay noqotaa 3650 maalmood ama ka yar.",
   "validation.dateRequired": "Taariikhda lacagta la dhigay waa loo baahan yahay.",
   "validation.dateInvalid": "Geli taariikh sax ah.",
+  "validation.depositAfterPayment": "Taariikhda lacagta la dhigay kama dambayn karto taariikhda la bixiyay.",
+  "validation.paymentBeforeDeposit": "Taariikhda bixinta kama horrayn karto taariikhda lacagta la dhigay.",
   "validation.fixErrors": "Fadlan saxo goobaha calaamadsan.",
 
   // ---- Mark as paid -------------------------------------------------------

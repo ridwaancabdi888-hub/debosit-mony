@@ -34,7 +34,19 @@ export type ValidationResult =
 
 const PHONE_ALLOWED = /^[\d\s+()-]+$/;
 
-export function validateDeposit(input: DepositInput): ValidationResult {
+export type ValidateDepositOptions = {
+  /**
+   * Payment date of the deposit being edited, if it has been paid out. The
+   * deposit date may not move past it. (The server enforces the same rule
+   * against the stored row; this lets the form say so before submitting.)
+   */
+  paidAt?: string | null;
+};
+
+export function validateDeposit(
+  input: DepositInput,
+  options: ValidateDepositOptions = {},
+): ValidationResult {
   const errors: FieldErrors = {};
 
   const fullName = input.fullName.trim().replace(/\s+/g, " ");
@@ -71,6 +83,8 @@ export function validateDeposit(input: DepositInput): ValidationResult {
   if (!depositDate) errors.depositDate = "validation.dateRequired";
   else if (!isValidIsoDate(depositDate))
     errors.depositDate = "validation.dateInvalid";
+  else if (options.paidAt && depositDate > options.paidAt)
+    errors.depositDate = "validation.depositAfterPayment";
 
   const rawDuration = input.durationDays.trim();
   let durationDays = 0;

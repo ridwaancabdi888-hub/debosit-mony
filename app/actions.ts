@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentUser, isSuperAdmin } from "@/lib/auth";
 import { isValidIsoDate } from "@/lib/dates";
+import { markPaidInBranch, updateInBranch } from "@/lib/deposit-mutations";
 import { DEPOSITS_TABLE, getSupabase } from "@/lib/supabase";
 import { validateDeposit, type DepositInput } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
@@ -120,30 +121,16 @@ export async function updateDeposit(
   const supabase = getSupabase();
   if (!supabase) return { ok: false, message: "error.config" };
 
-  const { fullName, phone, depositCents, depositDate, durationDays } =
-    validation.value;
-
-  const { data, error } = await supabase
-    .from(DEPOSITS_TABLE)
-    .update({
-      full_name: fullName,
-      phone,
-      deposit_cents: depositCents,
-      deposit_date: depositDate,
-      duration_days: durationDays,
-    })
-    .eq("id", id)
-    .eq("branch_id", auth.branchId)
-    .select("id");
-
-  if (error) {
-    console.error("[money] updateDeposit failed:", error.message);
-    return { ok: false, message: "error.generic" };
-  }
-  if (!data || data.length === 0) return { ok: false, message: "error.notFound" };
-
+  const result = await updateInBranch(
+    supabase,
+    auth.branchId,
+    id,
+    validation.value,
+  );
+  // Refresh on failure too: the row may have been paid, edited or deleted
+  // elsewhere, and the page should show that.
   refresh(id);
-  return { ok: true, message: "toast.updated" };
+  return result;
 }
 
 export async function markDepositPaid(
@@ -161,28 +148,18 @@ export async function markDepositPaid(
   const supabase = getSupabase();
   if (!supabase) return { ok: false, message: "error.config" };
 
-  // `.is("paid_at", null)` makes a repeated confirmation a no-op rather than
-  // silently rewriting the original payment date.
-  const { data, error } = await supabase
-    .from(DEPOSITS_TABLE)
-    .update({ paid_at: paymentDate })
-    .eq("id", id)
-    .eq("branch_id", auth.branchId)
-    .is("paid_at", null)
-    .select("id");
-
-  if (error) {
-    console.error("[money] markDepositPaid failed:", error.message);
-    return { ok: false, message: "error.generic" };
-  }
-  if (!data || data.length === 0) {
-    // Either already paid or gone; a fresh read on the client resolves which.
-    refresh(id);
-    return { ok: true, message: "toast.paid" };
-  }
-
+  // Paying twice keeps the first date; a payment dated before the deposit, or
+  // for a deposit that no longer exists, is refused (see deposit-mutations).
+  const result = await markPaidInBranch(
+    supabase,
+    auth.branchId,
+    id,
+    paymentDate,
+  );
+  // Refresh on failure too: the row may have been paid, edited or deleted
+  // elsewhere, and the page should show that.
   refresh(id);
-  return { ok: true, message: "toast.paid" };
+  return result;
 }
 
 export async function deleteDeposit(id: string): Promise<ActionResult> {

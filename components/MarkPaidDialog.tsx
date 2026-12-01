@@ -8,6 +8,7 @@ import { useToday } from "@/components/TodayProvider";
 import { Button, DetailRow } from "@/components/ui";
 import { markDepositPaid } from "@/app/actions";
 import { useLanguage } from "@/i18n/LanguageProvider";
+import type { TranslationKey } from "@/i18n/translations";
 import { isValidIsoDate } from "@/lib/dates";
 import { formatCents } from "@/lib/money";
 import type { Deposit } from "@/lib/types";
@@ -28,22 +29,29 @@ export function MarkPaidDialog({
   const { showToast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [paymentDate, setPaymentDate] = useState(today);
-  const [dateError, setDateError] = useState(false);
+  const [dateError, setDateError] = useState<TranslationKey | null>(null);
 
   if (!deposit) return null;
 
   const confirm = () => {
     if (isPending) return;
-    if (!isValidIsoDate(paymentDate) || paymentDate < deposit.depositDate) {
-      setDateError(true);
+    if (!isValidIsoDate(paymentDate)) {
+      setDateError("validation.dateInvalid");
       return;
     }
-    setDateError(false);
+    if (paymentDate < deposit.depositDate) {
+      setDateError("validation.paymentBeforeDeposit");
+      return;
+    }
+    setDateError(null);
 
     startTransition(async () => {
       const result = await markDepositPaid(deposit.id, paymentDate);
       showToast(result.message, result.ok ? "success" : "error");
-      if (result.ok) onClose();
+      if (result.ok || result.message === "error.notFound") onClose();
+      else if (result.message === "validation.paymentBeforeDeposit") {
+        setDateError(result.message);
+      }
     });
   };
 
@@ -114,16 +122,16 @@ export function MarkPaidDialog({
           min={deposit.depositDate}
           onChange={(event) => {
             setPaymentDate(event.target.value);
-            setDateError(false);
+            setDateError(null);
           }}
-          aria-invalid={dateError}
+          aria-invalid={dateError !== null}
           className={`tnum h-10 w-full rounded-lg border bg-surface px-3 text-sm sm:max-w-52 ${
             dateError ? "border-st-overdue" : "border-line-strong"
           }`}
         />
         {dateError && (
           <p role="alert" className="text-xs font-medium text-st-overdue">
-            {t("validation.dateInvalid")}
+            {t(dateError)}
           </p>
         )}
       </label>

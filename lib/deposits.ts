@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/paging";
 import { DEPOSITS_TABLE, getSupabase } from "@/lib/supabase";
 import type { Deposit, DepositRow } from "@/lib/types";
 
@@ -45,17 +46,25 @@ export async function listDeposits(
   const supabase = getSupabase();
   if (!supabase) return { status: "unconfigured" };
 
-  const { data, error } = await supabase
-    .from(DEPOSITS_TABLE)
-    .select(COLUMNS)
-    .eq("branch_id", branchId)
-    .order("created_at", { ascending: false });
+  // Read every page: a single request stops at PostgREST's max-rows (1000 by
+  // default), which would drop customers and under-report the dashboard. `id`
+  // breaks created_at ties so no row is skipped or repeated between pages.
+  const { data, error } = await fetchAllRows<DepositRow>((from, to) =>
+    supabase
+      .from(DEPOSITS_TABLE)
+      .select(COLUMNS)
+      .eq("branch_id", branchId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to)
+      .overrideTypes<DepositRow[], { merge: false }>(),
+  );
 
   if (error) {
     console.error("[money] listDeposits failed:", error.message);
     return { status: "error" };
   }
-  return { status: "ok", data: (data as DepositRow[]).map(mapRow) };
+  return { status: "ok", data: data.map(mapRow) };
 }
 
 export async function getDeposit(

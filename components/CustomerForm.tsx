@@ -106,7 +106,7 @@ export function CustomerForm({
     event.preventDefault();
     if (isPending) return; // Guards against a double submit.
 
-    const validation = validateDeposit(form);
+    const validation = validateDeposit(form, { paidAt: deposit?.paidAt });
     if (!validation.ok) {
       setErrors(validation.errors);
       return;
@@ -233,6 +233,7 @@ export function CustomerForm({
                 id={id}
                 type="date"
                 value={form.depositDate}
+                max={deposit?.paidAt ?? undefined}
                 onChange={(e) => set("depositDate", e.target.value)}
                 aria-invalid={invalid}
                 className={`${inputClass(invalid)} tnum`}
